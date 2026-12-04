@@ -1,0 +1,563 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{amsmath,amssymb,mathtools,booktabs,enumitem}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{hyperref,microtype,comment,tikz}
+\usetikzlibrary{arrows.meta}
+\hypersetup{colorlinks=true,linkcolor=MidnightBlue,urlcolor=MidnightBlue,
+ pdftitle={Recitation 12: Ridge Regression and Linear Classification},
+ pdfauthor={Xuanxi Zhang}}
+% Default: student handout. Define \WITHSOLUTIONS for answers and pacing.
+% Self-contained: all figures are drawn in this source.
+\newif\ifsolutions
+\ifdefined\WITHSOLUTIONS\solutionstrue\else\solutionsfalse\fi
+\newcommand{\R}{\mathbb R}
+\newcommand{\rv}[1]{\widetilde{#1}}
+\newcommand{\norm}[1]{\left\lVert#1\right\rVert}
+\newcommand{\ols}{\mathrm{OLS}}
+\newcommand{\rr}{\mathrm{RR}}
+\newcommand{\ml}{\mathrm{ML}}
+\newcommand{\Xt}{X_{\mathrm{train}}}
+\newcommand{\yt}{y_{\mathrm{train}}}
+\newcommand{\lgf}{\operatorname{lgf}}
+\ifsolutions
+ \newenvironment{answer}{\par\medskip\noindent\textcolor{MidnightBlue}{\textbf{Solution.}}\ }{\par\medskip}
+ \newcommand{\workingspace}[1]{}
+\else
+ \excludecomment{answer}
+ \newcommand{\workingspace}[1]{\vspace{#1}}
+\fi
+\setlist[enumerate]{label=(\alph*),leftmargin=2em,itemsep=0.35em}
+\setlist[itemize]{leftmargin=1.5em,itemsep=0.25em}
+\begin{document}
+\begin{center}
+{\LARGE Recitation 12\par}
+\vspace{0.3em}
+{\large Ridge Regression and Linear Classification\par}
+\vspace{0.25em}
+{\ifsolutions Solutions and Teaching Notes\else Review and Practice Problems\fi\par}
+\vspace{0.4em}
+{Xuanxi Zhang\qquad December 4, 2026}
+\end{center}
+
+\section{Ridge regression}
+\noindent\textbf{Setting.} Data $(x_1,y_1),\ldots,(x_n,y_n)$ with features
+$x_i\in\R^d$ and responses $y_i\in\R$. As in lecture, everything is
+\emph{centered} (features and responses have sample mean zero), so there is
+no intercept. Stack the data as
+\[
+ \yt=\begin{pmatrix}y_1\\\vdots\\y_n\end{pmatrix}\in\R^n,\qquad
+ \Xt=\begin{pmatrix}x_1^T\\\vdots\\x_n^T\end{pmatrix}\in\R^{n\times d}.
+\]
+
+\paragraph{1. The problem with OLS.}
+Ordinary least squares fits the training data as closely as possible:
+\[
+ \beta_\ols=\arg\min_\beta\sum_{i=1}^n\bigl(y_i-\beta^Tx_i\bigr)^2
+ =(\Xt^T\Xt)^{-1}\Xt^T\yt.
+\]
+When $n$ is small or features are nearly \emph{collinear} (almost copies of
+each other), $\Xt^T\Xt$ is nearly singular. Then $\beta_\ols$ has large,
+noisy coefficients that fit the noise: low training error, high test error.
+
+\paragraph{2. The fix: penalize large coefficients.}
+\[
+ \boxed{\beta_\rr:=\arg\min_\beta\;
+ \underbrace{\sum_{i=1}^n\bigl(y_i-\beta^Tx_i\bigr)^2}_{\text{fit the data}}
+ +\underbrace{\lambda\sum_{j=1}^d\beta_j^2}_{\text{keep $\beta$ small}}
+ =(\Xt^T\Xt+\lambda I)^{-1}\Xt^T\yt.}
+\]
+The regularization parameter $\lambda>0$ sets the tradeoff:
+$\lambda\to0$ gives $\beta_\rr\to\beta_\ols$, and $\lambda\to\infty$ gives
+$\beta_\rr\to0$. Adding $\lambda I$ makes the matrix invertible even when
+$\Xt^T\Xt$ is not.
+
+\paragraph{Why the formula holds: ridge is OLS on augmented data.}
+Since $\lambda\norm{\beta}_2^2=\norm{0-\sqrt\lambda I\beta}_2^2$,
+\[
+ \norm{\yt-\Xt\beta}_2^2+\lambda\norm{\beta}_2^2
+ =\left\lVert
+ \begin{pmatrix}\yt\\0\end{pmatrix}-
+ \begin{pmatrix}\Xt\\\sqrt\lambda I\end{pmatrix}\beta
+ \right\rVert_2^2 .
+\]
+So ridge regression is OLS after adding $d$ \emph{fake observations}:
+feature vector $\sqrt\lambda\,e_j$ with response $0$. These fake points pull
+every coefficient toward zero. Applying the OLS formula to the augmented
+matrix gives $(\Xt^T\Xt+\lambda I)^{-1}\Xt^T\yt$.
+
+\paragraph{Simplest case: one feature ($d=1$).}
+The formula becomes a ratio of numbers:
+\[
+ \beta_\ols=\frac{\sum_i x_iy_i}{\sum_i x_i^2},\qquad
+ \beta_\rr=\frac{\sum_i x_iy_i}{\sum_i x_i^2+\lambda}
+ =\underbrace{\frac{\sum_ix_i^2}{\sum_ix_i^2+\lambda}}_{\text{shrinkage factor}\in(0,1)}
+ \beta_\ols .
+\]
+Ridge regression multiplies the OLS coefficient by a number less than one.
+
+\paragraph{3. Several features: selective shrinkage.}
+Diagonalize $\Xt^T\Xt=\sum_{j=1}^d s_j u_ju_j^T$ with orthonormal
+eigenvectors $u_j$ (the principal directions of the features) and
+eigenvalues $s_j\geq0$. Writing coefficients in this basis,
+$c[j]:=u_j^T\beta$,
+\[
+ \boxed{c_\rr[j]=\frac{s_j}{s_j+\lambda}\,c_\ols[j]
+ =\frac{c_\ols[j]}{1+\lambda/s_j}.}
+\]
+In lecture, $\Sigma_X=\Xt^T\Xt/(n-1)$ has eigenvalues $\xi_j=s_j/(n-1)$
+and $\lambda_n=\lambda/(n-1)$, so $\lambda_n/\xi_j=\lambda/s_j$: same formula.
+\begin{itemize}
+ \item Direction with \textbf{large} feature variance ($s_j\gg\lambda$):
+ factor $\approx1$, coefficient barely changes.
+ \item Direction with \textbf{small} feature variance ($s_j\ll\lambda$):
+ factor $\approx0$, coefficient is shrunk to zero.
+\end{itemize}
+Collinear features have a tiny-variance direction (the \emph{difference}
+of the features). The data carry almost no information about it, so OLS
+estimates it with huge variance. Ridge removes exactly that part.
+
+\paragraph{Worked example: two identical features.}
+Suppose $x_i[1]=x_i[2]=t_i$ and $y_i=2t_i$; write $S=\sum_it_i^2$.
+OLS is \emph{not unique}: every $\beta$ with $\beta_1+\beta_2=2$ fits
+perfectly. For a fixed sum, $\beta_1^2+\beta_2^2$ is smallest when
+$\beta_1=\beta_2=b$, so ridge splits the weight equally and minimizes
+$S(2-2b)^2+2\lambda b^2$. Setting the derivative to zero gives
+\[
+ \beta_\rr=\begin{pmatrix}b\\b\end{pmatrix},\qquad
+ b=\frac{2S}{2S+\lambda}\ \xrightarrow[\lambda\to0]{}\ 1 .
+\]
+Ridge picks the sensible answer $(1,1)$ out of infinitely many OLS solutions.
+
+\paragraph{4. Bias--variance and choosing $\lambda$.}
+Model $\rv y_{\mathrm{train}}=\Xt\beta_{\mathrm{true}}+\rv z$ with i.i.d.\
+noise of variance $\sigma^2$. In direction $j$, the OLS estimator is unbiased
+with variance $\sigma^2/s_j$; the ridge estimator has mean
+$c_{\mathrm{true}}[j]/(1+\lambda/s_j)$ (biased toward $0$) and variance
+$\sigma^2/\bigl(s_j(1+\lambda/s_j)^2\bigr)$ (smaller). Ridge trades a little
+bias for a large reduction in variance.
+Ridge \emph{always} has larger training error than OLS, so choose
+$\lambda$ by the error on held-out \textbf{validation data}, never on the
+training data.
+
+\newpage
+\section{Linear classification}
+\noindent\textbf{Setting.} Data $(x_1,y_1),\ldots,(x_n,y_n)$ with features
+$x_i\in\R^d$ and labels $y_i\in\{0,1\}$. Model the features as a random
+vector $\rv x$ and the label as a random variable $\rv y$. The best rule
+(fewest mistakes) is the MAP rule: predict the class with the larger
+$p_{\rv y\mid\rv x}(y\mid x)$. Logistic regression approximates
+$p_{\rv y\mid\rv x}(1\mid x)$ with a simple model.
+
+\paragraph{1. Logistic function.}
+A linear function $\beta^Tx+\alpha$ can be any real number, but a probability
+must lie in $[0,1]$. The logistic function maps $\R$ to $(0,1)$:
+\begin{center}
+\begin{minipage}{0.48\textwidth}
+\[
+ \lgf(\ell):=\frac{1}{1+\exp(-\ell)}=\frac{\exp(\ell)}{1+\exp(\ell)}.
+\]
+\begin{itemize}
+ \item $\lgf(0)=1/2$; increasing in $\ell$.
+ \item $\lgf(\ell)\to1$ as $\ell\to\infty$, $\to0$ as $\ell\to-\infty$.
+ \item $\lgf(-\ell)=1-\lgf(\ell)$.
+\end{itemize}
+\end{minipage}\hfill
+\begin{minipage}{0.45\textwidth}
+\centering
+\begin{tikzpicture}[x=0.32cm,y=2.4cm]
+ \draw[-{Latex}] (-7,0)--(7.4,0) node[right]{$\ell$};
+ \draw[-{Latex}] (0,0)--(0,1.15) node[above]{$\lgf(\ell)$};
+ \draw[dashed,gray] (-7,1)--(7,1);
+ \draw[dashed,gray] (-7,0.5)--(0,0.5);
+ \node[left] at (-7,1) {\small $1$};
+ \node[left] at (-7,0.5) {\small $1/2$};
+ \draw[thick,MidnightBlue,domain=-7:7,samples=80]
+  plot (\x,{1/(1+exp(-\x))});
+ \foreach \t in {-6,-3,3,6} \draw (\t,0.03)--(\t,-0.03) node[below]{\small $\t$};
+\end{tikzpicture}
+\end{minipage}
+\end{center}
+
+\paragraph{2. The model.}
+With parameters $\beta\in\R^d$ and $\alpha\in\R$,
+\[
+ \boxed{P(\rv y=1\mid\rv x=x)\approx p_{\alpha,\beta}(x):=\lgf(\beta^Tx+\alpha).}
+\]
+The input $\ell=\beta^Tx+\alpha$ is the \emph{logit}. Inverting the logistic
+function shows the logit is the \textbf{log odds}:
+\[
+ \log\frac{p_{\alpha,\beta}(x)}{1-p_{\alpha,\beta}(x)}=\beta^Tx+\alpha .
+\]
+Increasing feature $x[j]$ by one unit adds $\beta_j$ to the log odds, i.e.\
+multiplies the odds by $e^{\beta_j}$.
+
+\paragraph{3. Why it is a \emph{linear} classifier.}
+Predict class $1$ when $p_{\alpha,\beta}(x)>1/2$. Since $\lgf$ is increasing
+and $\lgf(0)=1/2$,
+\[
+ p_{\alpha,\beta}(x)>\tfrac12\iff\beta^Tx+\alpha>0 .
+\]
+The \textbf{decision boundary} $\{x:\beta^Tx+\alpha=0\}$ is a point when $d=1$,
+a line when $d=2$, and a hyperplane in general. The vector $\beta$ is
+perpendicular to the boundary and points toward class $1$.
+Any other threshold $t$ gives the parallel boundary
+$\beta^Tx+\alpha=\log\frac{t}{1-t}$.
+
+\paragraph{4. Fitting: maximum likelihood.}
+Assume labels are conditionally independent given the features. The
+conditional likelihood and log-likelihood are
+\[
+ L_{X,Y}(\alpha,\beta)=\prod_{\{i:\,y_i=1\}}p_{\alpha,\beta}(x_i)
+ \prod_{\{i:\,y_i=0\}}\bigl(1-p_{\alpha,\beta}(x_i)\bigr),
+\]
+\[
+ \log L_{X,Y}(\alpha,\beta)=\sum_{i=1}^n
+ \Bigl[y_i\log p_{\alpha,\beta}(x_i)+(1-y_i)\log\bigl(1-p_{\alpha,\beta}(x_i)\bigr)\Bigr].
+\]
+Each term rewards a high probability on the label that was observed.
+Using $\frac{d}{d\ell}\log\lgf(\ell)=1-\lgf(\ell)$ and
+$\frac{d}{d\ell}\log(1-\lgf(\ell))=-\lgf(\ell)$,
+\[
+ \frac{\partial\log L_{X,Y}}{\partial\alpha}=\sum_{i=1}^n\bigl(y_i-p_{\alpha,\beta}(x_i)\bigr),
+ \qquad
+ \nabla_\beta\log L_{X,Y}=\sum_{i=1}^n\bigl(y_i-p_{\alpha,\beta}(x_i)\bigr)x_i .
+\]
+Here $y_i-p_{\alpha,\beta}(x_i)$ is the \emph{prediction error}. The
+log-likelihood is concave but has \emph{no closed-form maximizer}:
+$(\alpha_\ml,\beta_\ml)$ is computed by gradient ascent or Newton's method.
+
+\paragraph{5. Connection to ridge.}
+Collinear features make logistic-regression coefficients noisy too. The
+regularized fit minimizes $-\log L_{X,Y}(\alpha,\beta)+\lambda\norm{\beta}_2^2$:
+the same penalty as ridge regression.
+
+\paragraph{Generative alternative (for reference).}
+Gaussian discriminant analysis models $f_{\rv x\mid\rv y}$ as Gaussian for
+each class and applies Bayes' rule. If both classes share one covariance
+matrix (\emph{linear discriminant analysis}), the boundary is again a
+hyperplane.
+
+\newpage
+\subsection*{Practice problems}
+\noindent Three core problems; Problem 4 is a backup. Work independently
+for the indicated time before discussion. A calculator is helpful.
+
+\subsection*{Problem 1: Ridge regression with one feature}
+\noindent\textit{Independent work: 8 minutes.}
+
+\noindent The centered training data are
+\[
+ \begin{array}{c|rrrr}
+ x_i&-2&-1&1&2\\\hline
+ y_i&-3&-2&1&4
+ \end{array}
+\]
+\begin{enumerate}
+ \item Compute $\beta_\ols$ and $\beta_\rr$ as functions of $\lambda$.
+ Evaluate $\beta_\rr$ for $\lambda=5$ and $\lambda=10$.
+ \item Show that $\beta_\rr$ is the OLS coefficient for the data above plus
+ one fake point $(x_5,y_5)=(\sqrt\lambda,0)$.
+ \item Compute the training error $\sum_i(y_i-\beta x_i)^2$ for $\beta_\ols$
+ and for $\beta_\rr$ with $\lambda=10$. Which is smaller? Is that always so?
+ \item Two validation points are $(1,\,0.5)$ and $(-1,\,-1.5)$. Compute the
+ validation error for $\lambda\in\{0,5,10\}$. Which $\lambda$ would you choose?
+\end{enumerate}
+\workingspace{9cm}
+
+\begin{answer}
+\begin{enumerate}
+ \item $\sum_ix_i^2=4+1+1+4=10$ and $\sum_ix_iy_i=6+2+1+8=17$, so
+ \[
+  \beta_\ols=\frac{17}{10}=1.7,\qquad
+  \beta_\rr=\frac{17}{10+\lambda},\qquad
+  \beta_\rr(5)=\frac{17}{15}\approx1.133,\quad\beta_\rr(10)=0.85.
+ \]
+ The shrinkage factor is $10/(10+\lambda)$: $2/3$ for $\lambda=5$ and
+ $1/2$ for $\lambda=10$.
+ \item With the fake point, $\sum_{i=1}^5x_i^2=10+\lambda$ and
+ $\sum_{i=1}^5x_iy_i=17+\sqrt\lambda\cdot0=17$. The OLS formula gives
+ $17/(10+\lambda)=\beta_\rr$. The fake point has response $0$ far from the
+ others, so it pulls the slope toward $0$; larger $\lambda$ pulls harder.
+ \item Residuals $y_i-\beta x_i$:
+ \[
+ \begin{array}{l|rrrr|c}
+ \text{residual at }x=&-2&-1&1&2&\text{sum of sq.}\\\hline
+ \beta_\ols=1.7&0.4&-0.3&-0.7&0.6&1.10\\
+ \beta_\rr=0.85&-1.3&-1.15&0.15&2.3&8.325
+ \end{array}
+ \]
+ OLS is smaller, and always will be: $\beta_\ols$ minimizes the training
+ error by definition. Ridge deliberately gives up training fit.
+ \item Validation error $(0.5-\beta)^2+(-1.5+\beta)^2$:
+ \[
+ \begin{array}{c|c|c}
+ \lambda&\beta_\rr&\text{validation error}\\\hline
+ 0&1.7&1.44+0.04=1.48\\
+ 5&1.133&0.401+0.134=0.536\\
+ 10&0.85&0.1225+0.4225=0.545
+ \end{array}
+ \]
+ Choose $\lambda=5$. It has the smallest validation error, though its
+ training error is larger than that of OLS.
+\end{enumerate}
+\end{answer}
+
+\newpage
+\subsection*{Problem 2: Collinear features and selective shrinkage}
+\noindent\textit{Independent work: 10 minutes.}
+
+\noindent Two features are almost equal. The centered training data are
+\[
+ \Xt=\begin{pmatrix}2&2\\-2&-2\\0.5&-0.5\\-0.5&0.5\end{pmatrix},\qquad
+ \yt=\begin{pmatrix}4\\-4\\1\\-1\end{pmatrix}.
+\]
+\begin{enumerate}
+ \item Compute $\Xt^T\Xt$ and $\Xt^T\yt$. Verify that
+ $u_1=(1,1)^T/\sqrt2$ and $u_2=(1,-1)^T/\sqrt2$ are eigenvectors of
+ $\Xt^T\Xt$ and find their eigenvalues $s_1,s_2$. Which direction has
+ little feature variance?
+ \item Compute $\beta_\ols$.
+ \item Suppose the last two responses were $(-1,1)$ instead of $(1,-1)$ (a
+ small change). Recompute $\beta_\ols$. How much did it move?
+ \item Use $c_\rr[j]=\frac{s_j}{s_j+\lambda}c_\ols[j]$ with $\lambda=1$ to find
+ $\beta_\rr$ for both versions of the data. How much did $\beta_\rr$ move?
+ \item Check one answer from (d) with $(\Xt^T\Xt+\lambda I)^{-1}\Xt^T\yt$.
+\end{enumerate}
+\workingspace{9cm}
+
+\begin{answer}
+\begin{enumerate}
+ \item
+ \[
+  \Xt^T\Xt=\begin{pmatrix}8.5&7.5\\7.5&8.5\end{pmatrix},\qquad
+  \Xt^T\yt=\begin{pmatrix}8+8+0.5+0.5\\8+8-0.5-0.5\end{pmatrix}
+  =\begin{pmatrix}17\\15\end{pmatrix}.
+ \]
+ $\Xt^T\Xt(1,1)^T=(16,16)^T$ and $\Xt^T\Xt(1,-1)^T=(1,-1)^T$, so
+ $s_1=16$ and $s_2=1$. The direction $u_2$ (the \emph{difference} of the
+ two features) has little variance: only the last two rows vary along it.
+ \item Coordinates: $c_\ols[j]=u_j^T\Xt^T\yt/s_j$, so
+ $c_\ols[1]=\frac{32/\sqrt2}{16}=\sqrt2$ and
+ $c_\ols[2]=\frac{2/\sqrt2}{1}=\sqrt2$. Therefore
+ \[
+  \beta_\ols=\sqrt2\,u_1+\sqrt2\,u_2=(1,1)^T+(1,-1)^T=(2,0)^T .
+ \]
+ (Directly: $(\Xt^T\Xt)^{-1}=\frac1{16}\begin{pmatrix}8.5&-7.5\\-7.5&8.5\end{pmatrix}$,
+ giving $\frac1{16}(144.5-112.5,\,-127.5+127.5)=(2,0)$.)
+ \item Now $\Xt^T\yt=(15,17)^T$, so $c_\ols[1]=\sqrt2$ still, but
+ $c_\ols[2]=-\sqrt2$, and $\beta_\ols=(1,1)+(-1,1)=(0,2)^T$.
+ The coefficients jumped from $(2,0)$ to $(0,2)$, a distance of
+ $2\sqrt2\approx2.83$, although only two responses changed by $2$.
+ The change lies entirely in the low-variance direction $u_2$, where
+ dividing by $s_2=1$ amplifies noise.
+ \item Shrinkage factors: $\frac{16}{17}$ for $u_1$ and $\frac{1}{2}$ for $u_2$.
+ \[
+ \text{Original: }\beta_\rr=\tfrac{16}{17}(1,1)^T+\tfrac12(1,-1)^T
+ =\bigl(\tfrac{49}{34},\tfrac{15}{34}\bigr)^T\approx(1.44,0.44)^T;
+ \]
+ \[
+ \text{Modified: }\beta_\rr=\tfrac{16}{17}(1,1)^T+\tfrac12(-1,1)^T
+ =\bigl(\tfrac{15}{34},\tfrac{49}{34}\bigr)^T\approx(0.44,1.44)^T.
+ \]
+ Ridge moved by $(-1,1)$, distance $\sqrt2$: half as much as OLS, because
+ the unstable direction is shrunk by $1/2$ while the stable direction is
+ kept almost unchanged. With larger $\lambda$ the difference shrinks further.
+ \item $\Xt^T\Xt+I=\begin{pmatrix}9.5&7.5\\7.5&9.5\end{pmatrix}$ has
+ determinant $90.25-56.25=34$, so
+ \[
+  \beta_\rr=\frac1{34}\begin{pmatrix}9.5&-7.5\\-7.5&9.5\end{pmatrix}
+  \begin{pmatrix}17\\15\end{pmatrix}
+  =\frac1{34}\begin{pmatrix}49\\15\end{pmatrix}. \checkmark
+ \]
+\end{enumerate}
+\end{answer}
+
+\newpage
+\subsection*{Problem 3: Reading a logistic-regression model}
+\noindent\textit{Independent work: 10 minutes. Numbers from the lecture examples.}
+
+\noindent\textbf{Part I (one feature).} A model predicts whether a person is
+a man ($y=1$) or a woman ($y=0$) from height $h$ in cm, with
+$\alpha_\ml=-48.6$ and $\beta_\ml=0.29$.
+\begin{enumerate}
+ \item Compute $P(\rv y=1\mid h)$ for $h=160$ and $h=175$.
+ \item Find the decision boundary for the threshold $1/2$.
+ \item By what factor do the odds of $y=1$ change when height increases by
+ $1$ cm? By $10$ cm?
+\end{enumerate}
+
+\noindent\textbf{Part II (two features).} For Alzheimer's diagnosis
+($y=1$: Alzheimer's, $y=0$: healthy) from hippocampus volume $x_h$ and
+entorhinal-cortex volume $x_e$ (percent of brain volume), the fitted logit is
+\[
+ \ell(x)=-11.9\,x_h-10.5\,x_e+5.9 .
+\]
+\begin{enumerate}[resume]
+ \item Classify patient A with $(x_h,x_e)=(0.30,0.15)$ and patient B with
+ $(0.45,0.20)$. Give the predicted probabilities.
+ \item Write the decision boundary as a line and sketch it with A and B.
+ Which side is the Alzheimer's side?
+ \item Explain the signs of the coefficients.
+ \item A clinic flags a patient when $P(\rv y=1\mid x)>0.2$. What is the new
+ boundary? Is the classifier still linear?
+\end{enumerate}
+\workingspace{6cm}
+
+\begin{answer}
+\begin{enumerate}
+ \item $h=160$: $\ell=-48.6+46.4=-2.2$, so $P=1/(1+e^{2.2})\approx0.10$.
+ $h=175$: $\ell=-48.6+50.75=2.15$, so $P=1/(1+e^{-2.15})\approx0.90$.
+ \item $\ell=0\iff h=48.6/0.29\approx167.6$ cm: predict a man above
+ $167.6$ cm and a woman below it.
+ \item The log odds increase by $\beta_\ml=0.29$ per cm, so the odds are
+ multiplied by $e^{0.29}\approx1.34$ per cm and $e^{2.9}\approx18.2$ per $10$ cm.
+ Probabilities do not change by a constant factor; odds do.
+ \item A: $\ell=-3.57-1.575+5.9=0.755$, $P=\lgf(0.755)\approx0.68$:
+ classify as Alzheimer's. B: $\ell=-5.355-2.1+5.9=-1.555$,
+ $P=\lgf(-1.555)\approx0.17$: classify as healthy.
+ \item Boundary: $11.9\,x_h+10.5\,x_e=5.9$, i.e.\
+ $x_e=0.562-1.133\,x_h$. The Alzheimer's side is $\ell>0$, below and to the
+ left of the line (small volumes), where A lies. The vector
+ $\beta=(-11.9,-10.5)$ points toward it.
+ \begin{center}
+ \begin{tikzpicture}[x=12cm,y=9cm]
+  \draw[-{Latex}] (0.2,0)--(0.62,0) node[right]{$x_h$};
+  \draw[-{Latex}] (0.2,0)--(0.2,0.42) node[above]{$x_e$};
+  \foreach \t in {0.3,0.4,0.5} \draw (\t,0.006)--(\t,-0.006) node[below]{\small $\t$};
+  \foreach \t in {0.1,0.2,0.3} \draw (0.204,\t)--(0.196,\t) node[left]{\small $\t$};
+  \fill[MidnightBlue!10] (0.2,0)--(0.2,0.3353)--(0.4958,0)--cycle;
+  \draw[thick,MidnightBlue] (0.2,0.3353)--(0.4958,0);
+  \node[MidnightBlue,align=center] at (0.29,0.055) {\small $\ell>0$\\\small Alzheimer's};
+  \node at (0.5,0.3) {\small $\ell<0$: healthy};
+  \fill (0.30,0.15) circle (0.004) node[above left]{A};
+  \fill (0.45,0.20) circle (0.004) node[above right]{B};
+ \end{tikzpicture}
+ \end{center}
+ \item Both coefficients are negative: smaller hippocampus and entorhinal
+ cortex (brain atrophy) raise the log odds of Alzheimer's.
+ \item $\ell(x)>\log\frac{0.2}{0.8}=-\log4\approx-1.386$, i.e.\
+ $11.9\,x_h+10.5\,x_e<7.286$. This line is parallel to the previous one,
+ shifted toward the healthy side, so more patients are flagged. Patient B
+ ($\ell=-1.555$) is still not flagged, just barely. The classifier is still
+ linear: every threshold gives a straight boundary.
+\end{enumerate}
+\end{answer}
+
+\newpage
+\subsection*{Problem 4 (backup): Likelihood and gradient by hand}
+\noindent\textit{Independent work: 7 minutes.}
+
+\noindent Fit $p_{\alpha,\beta}(x)=\lgf(\beta x+\alpha)$ to five
+one-dimensional points:
+\[
+ \begin{array}{c|rrrrr}
+ x_i&-2&-1&0&1&2\\\hline
+ y_i&0&0&1&0&1
+ \end{array}
+\]
+\begin{enumerate}
+ \item Compute $\log L_{X,Y}$ for $(\alpha,\beta)=(0,0)$ and for
+ $(\alpha,\beta)=(0,\log3)$. Use $\lgf(\log3)=3/4$ and
+ $\lgf(2\log3)=9/10$. Which parameters fit better?
+ \item Compute the gradient of $\log L_{X,Y}$ at $(0,0)$. In which direction
+ should gradient ascent move $\beta$?
+ \item Compute the gradient at $(0,\log3)$. Is this close to the maximum?
+ \item If the labels were $(0,0,0,1,1)$, what would happen to $\beta_\ml$?
+ How does the penalty $\lambda\beta^2$ help?
+\end{enumerate}
+\workingspace{7cm}
+
+\begin{answer}
+\begin{enumerate}
+ \item At $(0,0)$ every $p_i=1/2$, so $\log L=5\log\frac12\approx-3.47$.
+ At $(0,\log3)$, $p=(\frac1{10},\frac14,\frac12,\frac34,\frac9{10})$. The
+ probabilities of the observed labels are
+ $(\frac9{10},\frac34,\frac12,\frac14,\frac9{10})$, so
+ \[
+ \log L=2\log0.9+\log0.75+\log0.5+\log0.25
+ \approx-0.211-0.288-0.693-1.386=-2.58 .
+ \]
+ $(0,\log3)$ fits better: it gives higher probability to what happened.
+ \item Prediction errors $y_i-\frac12=(-\frac12,-\frac12,\frac12,-\frac12,\frac12)$:
+ $\partial_\alpha=-\frac12$, $\partial_\beta=\sum_i(y_i-\frac12)x_i
+ =1+\frac12+0-\frac12+1=2$. Increase $\beta$: larger $x$ tends to have label $1$.
+ \item Errors $y_i-p_i=(-0.1,-0.25,0.5,-0.75,0.1)$:
+ $\partial_\alpha=-0.5$, $\partial_\beta=0.2+0.25+0-0.75+0.2=-0.1$.
+ The $\beta$-component is small, so $\beta$ is near its optimum; the
+ negative $\partial_\alpha$ says lowering $\alpha$ slightly helps
+ (only two of five labels are $1$).
+ \item These data are \emph{separable} at $x=0.5$. Making $\beta$ larger
+ (with boundary $-\alpha/\beta=0.5$) always pushes every $p_i$ closer to the
+ correct label, so $\log L$ increases toward $0$ but has no maximizer:
+ $\beta_\ml=\infty$ and the model claims certainty. The penalty
+ $\lambda\beta^2$ grows with $\beta$, so the penalized objective has a
+ finite minimizer. This is the same role as in ridge regression.
+\end{enumerate}
+\end{answer}
+
+\ifsolutions
+\newpage
+\subsection*{Instructor notes: 75-minute plan}
+\begin{center}
+\begin{tabular}{@{}r p{0.77\textwidth}@{}}
+\toprule Minutes & Activity\\\midrule
+0--5 & Why OLS overfits; ridge objective; limits $\lambda\to0,\infty$.\\
+5--9 & Augmented-data view and the one-feature shrinkage factor.\\
+9--13 & Selective shrinkage; two identical features; choose $\lambda$ by validation.\\
+13--17 & Classification setup; logistic function; the model and log odds.\\
+17--21 & Threshold $1/2\iff$ logit $>0$: why the boundary is linear.\\
+21--25 & Log-likelihood, gradient as prediction error; regularization link.\\
+25--33 & Problem 1: independent work (8 minutes).\\
+33--39 & Discuss shrinkage, the fake point, training vs.\ validation error.\\
+39--49 & Problem 2: independent work (10 minutes).\\
+49--55 & Discuss the unstable direction and why ridge moves less.\\
+55--65 & Problem 3: independent work (10 minutes).\\
+65--72 & Discuss probabilities, odds, and the boundary sketch.\\
+72--75 & Exit check (below).\\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent\textbf{Fast-class option.} If the core work finishes by minute 62,
+use 62--69 for independent work on Problem 4, 69--72 for discussion,
+and retain the exit check. Otherwise leave it as extra practice.
+
+\paragraph{Exit check.} (1) What happens to $\beta_\rr$ as $\lambda$ grows,
+and which directions are shrunk most? (2) Given $\beta$ and $\alpha$, how do
+you classify a point, and why is the boundary a line?
+
+\paragraph{Board emphasis.}
+Students are expected to struggle, so lead with the one-feature formula:
+ridge is ``OLS with a bigger denominator.'' Draw the four data points of
+Problem 1 and the fake point $(\sqrt\lambda,0)$ to show the pull toward a
+flat line. For selective shrinkage, draw two nearly collinear feature clouds:
+the long axis $u_1$ is well determined, the short axis $u_2$ is not.
+For classification, separate three objects that students conflate: the
+logit $\ell$ (any real number), the probability $\lgf(\ell)$, and the
+predicted label. Repeat: ``probability $>1/2$ $\iff$ logit $>0$.''
+In Problem 3(c), stress that a coefficient changes the \emph{odds} by a
+constant factor, not the probability.
+
+\paragraph{Likely difficulties.}
+\begin{itemize}
+ \item Ridge needs centered data (or an unpenalized intercept); the
+ penalty is on $\beta$ only.
+ \item Feature scale matters for ridge: rescaling a feature changes how
+ strongly it is penalized. In practice, standardize features first.
+ \item Logistic regression is a \emph{classification} method despite its name.
+ \item Students may expect a closed form for $\beta_\ml$; there is none.
+\end{itemize}
+
+\paragraph{Reading and exercise sources.}
+The review follows the course handouts for ridge regression, classification
+(overview), and logistic regression of
+\href{https://github.com/cfgranda/ps4ds/blob/main/ps4ds_preprint.pdf}
+{\emph{Probability and Statistics for Data Science}}, with the same notation
+($\beta_\rr$, $\Xt$, $\lgf$, $L_{X,Y}$, $\alpha_\ml$). The selective-shrinkage
+formula is stated with eigenvalues of $\Xt^T\Xt$ rather than $\Sigma_X$ to
+avoid the factor $n-1$; the notes show the two agree. The Fall 2025 archive
+has no worksheet problems on ridge regression or linear classification, so
+Problems 1, 2, and 4 were written for this recitation. Problem 3 uses the
+fitted height and Alzheimer's models from the lecture handouts.
+\fi
+\end{document}
