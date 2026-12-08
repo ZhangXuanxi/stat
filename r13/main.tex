@@ -1,0 +1,426 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{amsmath,amssymb,mathtools,booktabs,enumitem}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{hyperref,microtype,comment,tikz}
+\usetikzlibrary{arrows.meta}
+\hypersetup{colorlinks=true,linkcolor=MidnightBlue,urlcolor=MidnightBlue,
+ pdftitle={Recitation 13: Final Review},
+ pdfauthor={Xuanxi Zhang}}
+% Default: student handout. Define \WITHSOLUTIONS for answers and pacing.
+% Self-contained: all figures are drawn in this source.
+\newif\ifsolutions
+\ifdefined\WITHSOLUTIONS\solutionstrue\else\solutionsfalse\fi
+\newcommand{\R}{\mathbb R}
+\newcommand{\rv}[1]{\widetilde{#1}}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Pbb}{\mathbb P}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\norm}[1]{\left\lVert#1\right\rVert}
+\newcommand{\ols}{\mathrm{OLS}}
+\newcommand{\rr}{\mathrm{RR}}
+\newcommand{\lgf}{\operatorname{lgf}}
+\newcommand{\Xt}{X_{\mathrm{train}}}
+\newcommand{\yt}{y_{\mathrm{train}}}
+\ifsolutions
+ \newenvironment{answer}{\par\medskip\noindent\textcolor{MidnightBlue}{\textbf{Solution.}}\ }{\par\medskip}
+ \newcommand{\workingspace}[1]{}
+\else
+ \excludecomment{answer}
+ \newcommand{\workingspace}[1]{\vspace{#1}}
+\fi
+\setlist[enumerate]{label=(\alph*),leftmargin=2em,itemsep=0.35em}
+\setlist[itemize]{leftmargin=1.5em,itemsep=0.15em,topsep=0.3em}
+\begin{document}
+\begin{center}
+{\LARGE Recitation 13\par}
+\vspace{0.3em}
+{\large Final Review: Material after Midterm 2\par}
+\vspace{0.25em}
+{\ifsolutions Solutions and Teaching Notes\else Review and Practice Problems\fi\par}
+\vspace{0.4em}
+{Xuanxi Zhang\qquad December 11, 2026}
+\end{center}
+\noindent\textit{Exam:} Thursday, December 17, at 12 pm. The practice problems
+below come from the official \emph{Practice Problems Final}.
+
+\section{Hypothesis testing}
+\paragraph{The recipe.}
+\begin{enumerate}[label=\arabic*.]
+ \item \textbf{Null hypothesis} $H_0$: a model in which the effect we look
+ for is absent (a coin is fair, two groups have the same mean, \ldots).
+ \item \textbf{Test statistic} $\rv t$: a number computed from the data that
+ tends to be large when the effect is present.
+ \item \textbf{p-value}: the probability under $H_0$ of a statistic at least
+ as extreme as the observed value $t$,
+ \[
+  p(t):=\Pbb_{H_0}(\rv t\geq t).
+ \]
+ \item \textbf{Decision}: reject $H_0$ if $p(t)\leq\alpha$, the significance
+ level (often $0.05$).
+\end{enumerate}
+
+\paragraph{Two kinds of error.}
+\begin{center}
+\begin{tabular}{l|cc}
+ & $H_0$ true & $H_0$ false\\\hline
+ reject & false positive (prob.\ $\leq\alpha$) & true positive (\textbf{power})\\
+ do not reject & correct & false negative
+\end{tabular}
+\end{center}
+The test controls false positives by construction. The \textbf{power}
+$\Pbb_{\theta}(\text{reject})$ depends on the true parameter $\theta$ and on
+$n$; with little data a test can have $\alpha=0.05$ and still almost never
+detect a real effect.
+
+\paragraph{Reading a p-value.}
+A small p-value: the data would be surprising if $H_0$ were true. A large
+p-value: the data are \emph{consistent} with $H_0$, not evidence that $H_0$ holds.
+
+\paragraph{Where the null distribution comes from.}
+\begin{itemize}
+ \item \textbf{Parametric tests}: $H_0$ fixes a distribution (binomial,
+ Gaussian approximation for a two-sample $z$ statistic, \ldots).
+ \item \textbf{Permutation test}: if group labels do not matter under $H_0$,
+ shuffle the labels, recompute the statistic each time, and report the
+ fraction of shuffles at least as extreme as the observed statistic.
+\end{itemize}
+
+\paragraph{Multiple testing and p-hacking.}
+Under $H_0$ (continuous statistic) the p-value is uniform on $[0,1]$. Running
+$m$ tests at level $\alpha$ gives about $m\alpha$ false positives;
+Bonferroni uses $\alpha/m$ per test. Reporting only tests with
+$p\leq\alpha$ (p-hacking) makes results look stronger than they are.
+
+\section{PCA and the covariance matrix}
+For a random vector $\rv x$ with covariance matrix $\Sigma_{\rv x}$ and a
+fixed vector $a$,
+\[
+ \Var(a^T\rv x)=a^T\Sigma_{\rv x}a .
+\]
+Write the eigendecomposition $\Sigma_{\rv x}=\sum_j\lambda_ju_ju_j^T$ with
+$\lambda_1\geq\lambda_2\geq\cdots\geq0$ and orthonormal $u_j$. Then
+\begin{itemize}
+ \item the maximum of $\Var(u^T\rv x)$ over unit vectors $u$ is $\lambda_1$,
+ attained at $u=u_1$ (first principal direction);
+ \item $\lambda_j=0$ means $u_j^T\rv x$ is constant: the data lie in a
+ lower-dimensional subspace;
+ \item for a dataset, replace $\Sigma_{\rv x}$ by the sample covariance matrix;
+ the principal components are $u_j^T(x_i-m(X))$.
+\end{itemize}
+
+\section{Linear regression and regularization}
+\begin{itemize}
+ \item \textbf{Linear MMSE} (zero means): $\ell(x)=\beta^Tx$ with
+ $\beta=\Sigma_{\rv x}^{-1}\Sigma_{\rv x\rv y}$. The unrestricted MMSE
+ estimator $\E[\rv y\mid\rv x=x]$ can be much better if the relation is
+ nonlinear.
+ \item \textbf{OLS}: the sample version,
+ $\beta_\ols=(\Xt^T\Xt)^{-1}\Xt^T\yt$ (with
+ $\Xt,\yt$ the stacked training data).
+ \item \textbf{Overfitting}: many features or few data give small training
+ error and large test error.
+ \item \textbf{Ridge} ($\ell_2$ penalty $\lambda\norm{\beta}_2^2$):
+ $\beta_\rr=(\Xt^T\Xt+\lambda I)^{-1}\Xt^T\yt$; shrinks coefficients,
+ most strongly in low-variance directions; equals OLS on data augmented with
+ fake points $(\sqrt\lambda e_j,0)$.
+ \item \textbf{Sparse regression / lasso} ($\ell_1$ penalty
+ $\lambda\norm{\beta}_1$): also shrinks, and sets some coefficients
+ \emph{exactly} to zero.
+ \item Choose $\lambda$ on validation data, never on training data.
+\end{itemize}
+
+\section{Classification and its evaluation}
+\paragraph{Models.}
+Logistic regression: $P(\rv y=1\mid\rv x=x)\approx\lgf(\beta^Tx+\alpha)$.
+The \emph{log odds} are linear in $x$; the probability is not. Softmax
+regression for $c$ classes:
+\[
+ P(\rv y=k\mid\rv x=x)\approx
+ \frac{\exp(\beta_k^Tx+\alpha_k)}{\sum_{l=1}^c\exp(\beta_l^Tx+\alpha_l)} .
+\]
+Both are fitted by maximum likelihood (no closed form).
+
+\paragraph{From probabilities to decisions.}
+Predict ``positive'' when the estimated probability exceeds a threshold
+$t$. Count the four outcomes in a \textbf{confusion matrix}:
+\begin{center}
+\begin{tabular}{l|cc}
+ & truly positive & truly negative\\\hline
+ predicted positive & TP & FP\\
+ predicted negative & FN & TN
+\end{tabular}
+\end{center}
+\[
+\begin{aligned}
+ \text{accuracy}&=\frac{TP+TN}{TP+FP+FN+TN}, &
+ \text{precision}&=\frac{TP}{TP+FP},\\
+ \text{TPR (recall)}&=\frac{TP}{TP+FN}, &
+ \text{FPR}&=\frac{FP}{FP+TN},\\
+ F_1&=\frac{2\cdot\text{precision}\cdot\text{recall}}{\text{precision}+\text{recall}}.
+\end{aligned}
+\]
+Raising $t$ predicts fewer positives: precision tends to rise, while TPR and
+FPR fall. The ROC curve plots TPR against FPR over all thresholds.
+
+\newpage
+\subsection*{Practice problems}
+\noindent Three core problems; Problem 4 is a backup. Work independently
+for the indicated time before discussion.
+
+\subsection*{Problem 1: Road renovation (official Problem 3)}
+\noindent\textit{Independent work: 10 minutes.}
+
+\noindent A town will renovate a 10-mile road. Reports say a specific
+2.5-mile section is very dangerous. The engineer tests this using the next
+$4$ accidents. Her null hypothesis is that accidents are independent and
+uniformly distributed on the 10-mile road. The test statistic is the number
+of accidents in the dangerous section, and $\alpha:=0.05$.
+\begin{enumerate}
+ \item Derive the p-value function of the test for all possible values of
+ the test statistic.
+ \item What is the probability of a false positive?
+ \item Let $\theta$ be the probability that an accident occurs in the
+ dangerous section. Derive and sketch the power function of the test as a
+ function of $\theta$, assuming accidents are independent.
+ \item What is the minimum $\theta$ for which the probability of a true
+ positive is at least $50\%$?
+\end{enumerate}
+\workingspace{9cm}
+
+\begin{answer}
+\begin{enumerate}
+ \item Under $H_0$ each accident falls in the section with probability
+ $2.5/10=1/4$, independently, so $\rv t\sim\mathrm{Binomial}(4,1/4)$:
+ \[
+ \begin{array}{c|ccccc}
+ t&0&1&2&3&4\\\hline
+ \Pbb_{H_0}(\rv t=t)&\frac{81}{256}&\frac{108}{256}&\frac{54}{256}&\frac{12}{256}&\frac{1}{256}\\[0.3em]
+ p(t)=\Pbb_{H_0}(\rv t\geq t)&1&\frac{175}{256}\approx0.684&\frac{67}{256}\approx0.262&\frac{13}{256}\approx0.051&\frac{1}{256}\approx0.004
+ \end{array}
+ \]
+ Large values are evidence of danger, so the test is one-sided.
+ \item We reject only when $p(t)\leq0.05$, i.e.\ only for $t=4$ ($t=3$ gives
+ $0.051$, just above). The false-positive probability is
+ $\Pbb_{H_0}(\rv t=4)=1/256\approx0.004$, well below $\alpha$, because
+ the statistic is discrete.
+ \item Under $\theta$, $\rv t\sim\mathrm{Binomial}(4,\theta)$, and the test
+ rejects only if all four accidents are in the section:
+ \[
+  \text{power}(\theta)=\Pbb_\theta(\rv t=4)=\theta^4 .
+ \]
+ \begin{center}
+ \begin{tikzpicture}[x=5cm,y=3cm]
+  \draw[-{Latex}] (0,0)--(1.08,0) node[right]{$\theta$};
+  \draw[-{Latex}] (0,0)--(0,1.12) node[above]{power$(\theta)$};
+  \draw[thick,MidnightBlue,domain=0:1,samples=60] plot (\x,{\x^4});
+  \draw[dashed,gray] (0,0.5)--(0.841,0.5)--(0.841,0);
+  \draw[dashed,gray] (0.25,0)--(0.25,0.17);
+  \node[below] at (0.25,0) {\small $0.25$};
+  \node[below] at (0.841,0) {\small $0.84$};
+  \node[below] at (1,0) {\small $1$};
+  \node[left] at (0,0.5) {\small $0.5$};
+  \node[left] at (0,1) {\small $1$};
+  \draw (1,0.02)--(1,-0.02);
+  \node[right,font=\small] at (0.25,0.17) {$1/256$ under $H_0$};
+ \end{tikzpicture}
+ \end{center}
+ \item $\theta^4\geq0.5\iff\theta\geq0.5^{1/4}\approx0.84$. The section
+ must produce $84\%$ of the accidents (it is $25\%$ of the road) before the
+ test detects it with probability one half. With only four accidents the
+ test has very little power: it controls false positives but is nearly
+ useless.
+\end{enumerate}
+\end{answer}
+
+\newpage
+\subsection*{Problem 2: Random vector (official Problem 6)}
+\noindent\textit{Independent work: 8 minutes.}
+
+\noindent A random vector $\rv x$ with zero mean has covariance matrix
+\[
+ \Sigma_{\rv x}=
+ \begin{pmatrix}1&0&0\\0&\frac1{\sqrt2}&\frac1{\sqrt2}\\0&\frac1{\sqrt2}&-\frac1{\sqrt2}\end{pmatrix}
+ \begin{pmatrix}1&0&0\\0&0.5&0\\0&0&0\end{pmatrix}
+ \begin{pmatrix}1&0&0\\0&\frac1{\sqrt2}&\frac1{\sqrt2}\\0&\frac1{\sqrt2}&-\frac1{\sqrt2}\end{pmatrix}^{T}.
+\]
+\begin{enumerate}
+ \item What is the variance of the sum of the entries of $\rv x$?
+ \item Is there a unit-norm vector $u$ such that $u^T\rv x$ has variance
+ greater than one?
+ \item Find constants $a_1,a_2,a_3$, not all zero, such that
+ $\rv y:=a_1\rv x[1]+a_2\rv x[2]+a_3\rv x[3]$ has zero variance. Interpret
+ your answer geometrically.
+\end{enumerate}
+\workingspace{8cm}
+
+\begin{answer}
+The eigenvectors are $u_1=(1,0,0)^T$, $u_2=(0,1,1)^T/\sqrt2$,
+$u_3=(0,1,-1)^T/\sqrt2$, with eigenvalues $1$, $0.5$, $0$. Multiplying out,
+\[
+ \Sigma_{\rv x}=u_1u_1^T+0.5\,u_2u_2^T
+ =\begin{pmatrix}1&0&0\\0&0.25&0.25\\0&0.25&0.25\end{pmatrix}.
+\]
+\begin{enumerate}
+ \item The sum is $\mathbf1^T\rv x$ with $\mathbf1=(1,1,1)^T$, so
+ $\Var(\mathbf1^T\rv x)=\mathbf1^T\Sigma_{\rv x}\mathbf1$, the sum of all
+ entries: $1+4(0.25)=2$.
+ (Equivalently, $u_1^T\mathbf1=1$, $u_2^T\mathbf1=\sqrt2$, $u_3^T\mathbf1=0$, so
+ the variance is $1\cdot1^2+0.5\cdot(\sqrt2)^2+0=2$.)
+ \item No. For a unit vector, $\Var(u^T\rv x)=u^T\Sigma_{\rv x}u\leq\lambda_1=1$,
+ with equality at $u=u_1$. (Part (a) does not contradict this: $\mathbf1$ has
+ norm $\sqrt3$; normalized, its variance is $2/3$.)
+ \item Take $a=u_3$, or any multiple: $(a_1,a_2,a_3)=(0,1,-1)$. Then
+ $\Var(\rv x[2]-\rv x[3])=a^T\Sigma_{\rv x}a=0$, so $\rv x[2]=\rv x[3]$ with
+ probability one (the mean is zero). Geometrically, $\rv x$ has no spread in
+ the direction $u_3$: all its values lie in the plane spanned by $u_1$ and
+ $u_2$, i.e.\ the plane $\{x:x[2]=x[3]\}$.
+\end{enumerate}
+\end{answer}
+
+\newpage
+\subsection*{Problem 3: Pneumonia (official Problem 12)}
+\noindent\textit{Independent work: 7 minutes.}
+
+\noindent A binary classifier estimates the probability that each of five
+patients has pneumonia; follow-up tests give the ground truth.
+\[
+ \begin{array}{l|ccccc}
+ \text{Estimated probability}&0.2&0.8&0.6&0.4&0.1\\
+ \text{Pneumonia}&\text{Yes}&\text{Yes}&\text{No}&\text{Yes}&\text{No}
+ \end{array}
+\]
+For thresholds $0.3$ and $0.7$, compute the accuracy, precision, true
+positive rate, false positive rate, and $F_1$ score. Which threshold would you
+use to screen for pneumonia?
+\workingspace{8cm}
+
+\begin{answer}
+Three patients have pneumonia (1, 2, 4) and two do not (3, 5). Predict ``Yes'' when the probability exceeds the threshold.
+\[
+\begin{array}{c|c|cccc|ccccc}
+ t&\text{predicted Yes}&TP&FP&FN&TN&\text{acc.}&\text{prec.}&\text{TPR}&\text{FPR}&F_1\\\hline
+ 0.3&2,3,4&2&1&1&1&3/5&2/3&2/3&1/2&2/3\\
+ 0.7&2&1&0&2&2&3/5&1&1/3&0&1/2
+\end{array}
+\]
+For $t=0.7$: $F_1=\frac{2\cdot1\cdot\frac13}{1+\frac13}=\frac12$.
+Both thresholds have accuracy $0.6$, but they make different mistakes:
+$t=0.7$ never raises a false alarm but misses two of three sick patients;
+$t=0.3$ catches more sick patients at the cost of one false alarm. For
+screening, a missed pneumonia is worse than an extra test, so the lower
+threshold is preferable. Accuracy alone hides this tradeoff.
+\end{answer}
+
+\newpage
+\subsection*{Problem 4 (backup): Median cholesterol (official Problem 4)}
+\noindent\textit{Independent work: 6 minutes.}
+
+\noindent Cholesterol levels of three healthy (H) and three ill (I) people:
+\[
+ \begin{array}{cccccc}
+ \text{H}&\text{H}&\text{H}&\text{I}&\text{I}&\text{I}\\\hline
+ 150&250&260&400&240&300
+ \end{array}
+\]
+Apply a permutation test of whether the median cholesterol level is higher
+for ill people, using the following random permutations of the labels:
+HIHIIH, HIIIHH, IIHHHI, IHHIHI, HHIIIH. What is the p-value?
+\workingspace{7cm}
+
+\begin{answer}
+Statistic: $t=\operatorname{median}(\text{I})-\operatorname{median}(\text{H})$.
+Observed:
+\[
+ \operatorname{median}(400,240,300)-\operatorname{median}(150,250,260)=300-250=50 .
+\] Under $H_0$ the labels are exchangeable, so we recompute $t$
+for each permutation (values in their original order):
+\[
+\begin{array}{l|l|l|c}
+ \text{labels}&\text{H values (median)}&\text{I values (median)}&t\\\hline
+ \text{HIHIIH}&150,260,300\ (260)&250,400,240\ (250)&-10\\
+ \text{HIIIHH}&150,240,300\ (240)&250,260,400\ (260)&20\\
+ \text{IIHHHI}&260,400,240\ (260)&150,250,300\ (250)&-10\\
+ \text{IHHIHI}&250,260,240\ (250)&150,400,300\ (300)&50\\
+ \text{HHIIIH}&150,250,300\ (250)&260,400,240\ (260)&10
+\end{array}
+\]
+One of five permuted statistics is $\geq50$, so the p-value is
+$1/5=0.2$. We cannot reject $H_0$ at level $0.05$; with only six people,
+the test cannot give strong evidence.
+\end{answer}
+
+\ifsolutions
+\newpage
+\subsection*{Instructor notes: 75-minute plan}
+\begin{center}
+\begin{tabular}{@{}r p{0.77\textwidth}@{}}
+\toprule Minutes & Activity\\\midrule
+0--8 & Hypothesis testing: recipe, p-value, errors, power, permutation test,
+multiple testing.\\
+8--13 & PCA: $\Var(a^T\rv x)=a^T\Sigma a$, the largest eigenvalue, zero eigenvalues.\\
+13--19 & Regression: linear MMSE vs.\ MMSE, OLS, overfitting, ridge vs.\ lasso.\\
+19--25 & Classification: logistic/softmax, threshold, confusion matrix, metrics.\\
+25--35 & Problem 1: independent work (10 minutes).\\
+35--42 & Discuss the p-value table, discreteness, and the power curve.\\
+42--50 & Problem 2: independent work (8 minutes).\\
+50--55 & Discuss $a^T\Sigma a$ and the zero-variance direction.\\
+55--62 & Problem 3: independent work (7 minutes).\\
+62--68 & Discuss the confusion matrices and the threshold tradeoff.\\
+68--75 & Exit check (below), then questions about the final.\\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent\textbf{Fast-class option.} If the core work finishes by minute 60,
+use 60--66 for independent work on Problem 4 and 66--70 for discussion,
+then the exit check.
+
+\paragraph{Exit check: official Problem 1 (true or false).}
+Read each statement aloud and ask for a show of hands.
+\begin{enumerate}[label=\arabic*.]
+ \item \emph{If the p-value is above the significance level, the null
+ hypothesis is likely to hold.} False: it only means the data are not
+ surprising under $H_0$; the test may lack power.
+ \item \emph{A hypothesis test can be useless even if it controls the
+ probability of false positives.} True: Problem 1 controls false positives
+ but has power $\theta^4$.
+ \item \emph{In a randomized controlled trial, we need hypothesis testing to
+ make sure the effect we observe is causal.} False: randomization makes the
+ effect causal; testing asks whether the observed difference could be due to
+ chance.
+ \item \emph{Both $\ell_1$ and $\ell_2$ regularization induce smaller
+ coefficients, but only $\ell_1$ favors coefficients exactly equal to zero.}
+ True.
+ \item \emph{To build a linear classifier, we set the estimated probabilities
+ to equal linear combinations of the features.} False: the log odds (logits)
+ are linear; the probabilities pass through the logistic or softmax function.
+\end{enumerate}
+
+\paragraph{Board emphasis.}
+In Problem 1, write the binomial pmf table first; the p-value is a tail sum
+of that table. Stress the two different distributions: $\theta=1/4$ for the
+p-value and false-positive rate, general $\theta$ for power, with the
+rejection region held fixed. In Problem 2, the key identity is
+$\Var(a^T\rv x)=a^T\Sigma a$; every part follows from it. In Problem 3, have
+students fill the $2\times2$ confusion matrix before computing any ratio.
+
+\paragraph{Other practice-final problems.}
+Recommend the rest as homework: Problem 2 (geometric test and power),
+Problem 5 (p-hacking), Problems 7--8 (linear MMSE vs.\ MMSE), Problem 9
+(ridge as augmented OLS; covered in Recitation 12), and Problems 10--11
+(softmax). Problem 10 has a typo: the second additive constant should read
+$\alpha_1$ and $\alpha_2$.
+
+\paragraph{Sources and verification.}
+All four problems are from \emph{Practice Problems Final} (Brightspace,
+Schedule and Course Material, December 10 row); a local copy is in
+\path{r13/sources/practice_final.pdf}. The official solutions were not
+available locally, so the solutions here were worked independently; compare
+them with \path{practice_final_sn.pdf} before class. In Problem 4 the
+p-value counts permuted statistics $\geq$ the observed value over the five
+permutations; including the observed labeling would give $2/6$. The
+December 10 lecture review uses the same practice set; the review deck was
+not checked for overlap.
+\fi
+\end{document}
